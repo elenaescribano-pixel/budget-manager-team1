@@ -12,18 +12,18 @@ a category ranking with percentages, filters and CSV exports.
 
 | Feedback | From | What changed | Test |
 |---|---|---|---|
-| Exported ranking: include `N/A` for currencies with no expenses | Felipe | Every supported currency (EUR, USD) always appears in `category_ranking.csv`. A currency with no expenses (only income, no rows, or nothing left after a filter) gets one `(no expenses)` row with `rank = N/A` and `share_pct = N/A`. | `test_ranking_lists_currency_with_no_rows_as_na`, `test_exported_ranking_writes_na_text` |
-| Duplicate ids: exclude and flag **all** copies until the user resolves them | Felipe, Lorena, Juan | Release 2 already excluded all copies; now malformed copies count too, and the reason lists every line. Release 1 (`storage.py`) used to keep the first copy: now it rejects every copy as well. | `test_three_copies_are_all_flagged_and_excluded`, `test_duplicate_with_a_malformed_copy_flags_both`, `test_sample_file_reports_bad_rows` |
-| Detect rows with extra fields before deriving line numbers | Juan, Alejo | New `csv_rows.py` reads the file with the `csv` module first: rows with extra **or missing** fields are flagged, and every row keeps the **real line number** of the file (blank lines and quoted line breaks counted). Shared by both releases. | `test_line_numbers_count_blank_lines`, `test_line_numbers_with_a_quoted_line_break`, `test_row_with_missing_fields_is_reported_not_shifted` |
+| Exported ranking: include `N/A` for currencies with no expenses | Felipe · Mads | Every supported currency (EUR, USD) always appears in `category_ranking.csv`. A currency with no expenses (only income, no rows, or nothing left after a filter) gets one `(no expenses)` row with `rank = N/A` and `share_pct = N/A`. | `test_ranking_lists_currency_with_no_rows_as_na`, `test_exported_ranking_writes_na_text` |
+| Duplicate ids: exclude and flag **all** copies until the user resolves them | Felipe · Lorena · Juan Camilo · Elena | Release 2 already excluded all copies; now malformed copies count too, and the reason lists every line. Release 1 (`storage.py`) used to keep the first copy: now it rejects every copy as well. | `test_three_copies_are_all_flagged_and_excluded`, `test_duplicate_with_a_malformed_copy_flags_both`, `test_sample_file_reports_bad_rows` |
+| Detect rows with extra fields before deriving line numbers | Juan Camilo · Alejandro · Elena | New `csv_rows.py` reads the file with the `csv` module first: rows with extra **or missing** fields are flagged, and every row keeps the **real line number** of the file (blank lines and quoted line breaks counted). Shared by both releases. | `test_line_numbers_count_blank_lines`, `test_line_numbers_with_a_quoted_line_break`, `test_row_with_missing_fields_is_reported_not_shifted` |
 | Protect invalid records when the Practice 1 menu saves | Alejo | `add` no longer has to be blocked: invalid rows are written back **unchanged** (at the end of the file) and the user is warned. New ids skip the ids of invalid rows, so no new duplicate is created. A wrong header still blocks `add`. | `test_load_and_save_cycle_keeps_invalid_rows`, `test_add_keeps_invalid_rows_and_warns` |
-| Replace the commit placeholder with a real reference; complete the second AI check; explain grouping, % and invalid-row logic | Alejo, Lorena | This README (see "How the analysis works") and `AI_DISCLOSURE.md` (checks with expected value, actual value and correction). | |
+| Replace the commit placeholder with a real reference; complete the second AI check; explain grouping, % and invalid-row logic | Alejandro · Lorena · Elena | This README (see "How the analysis works") and `AI_DISCLOSURE.md` (checks with expected value, actual value and correction). | |
 
 ## Where this version comes from
 
 Each of us built Practice 2 alone. To choose fairly, we ran all six versions on the same
 24-row stress-test file (`data/stress_test.csv`: impossible dates, `12,50`, `NaN`, `inf`,
 duplicates, lowercase ids, a row with four errors). Elena's version was the strongest base, and
-we added the best idea from four other versions:
+we added the best idea from five other versions:
 
 | Idea | From |
 |---|---|
@@ -32,6 +32,7 @@ we added the best idea from four other versions:
 | Root `cli.py`, so `python cli.py ...` works without `PYTHONPATH` | Mads |
 | `validate` command, exit code 1 if any row is invalid | Lorena, Juan Camilo |
 | `rank` column in the expense ranking | Juan Camilo |
+| `test_no_row_disappears` + uv setup (`pyproject.toml`) | Felipe |
 
 The full reasoning, with the alternatives we rejected, is in [`DECISIONS.md`](DECISIONS.md).
 

@@ -47,7 +47,7 @@ spot (keep-first duplicates) was easy to fix.
 
 **Chosen:** if an id appears more than once, every row with that id is invalid
 (`duplicated(keep=False)`), and the message lists all the rows: `duplicate id 'T102' (rows 3, 4; all copies excluded until resolved)`.
-After the professor's feedback (Felipe, Lorena, Juan) the rule is applied everywhere: copies with
+After the professor's feedback (Felipe · Lorena · Juan Camilo · Elena) the rule is applied everywhere: copies with
 extra or missing fields count as copies, and Release 1 (`storage.py`), which still kept the first
 copy, now rejects every copy too. No copy is used until the user resolves the ambiguity.
 
@@ -122,7 +122,7 @@ two decimals.
 **Chosen:** `currency` is a group column in every summary. The ranking has a
 `currency_total_expenses` column (the denominator) and a `(no expenses)` row with `rank` and
 `share_pct` N/A for **every supported currency without expenses** (income only, no rows, or
-nothing left after a filter). Before the feedback (Felipe), a currency with no rows at all
+nothing left after a filter). Before the feedback (Felipe · Mads), a currency with no rows at all
 vanished from the exported ranking. The CLI prints the formula under the table.
 
 **Alternatives:** denominator only in the README (Felipe); N/A printed but not exported (Mads).
@@ -159,7 +159,7 @@ README said 3.10).
 
 **Chosen:** 58 pytest tests (38 before the feedback round). `main(argv)` lets tests call the real commands (Alejandro).
 `tmp_path` for temporary files. One test runs `python cli.py` as a separate program (Mads).
-`test_stress_test_file` and `test_no_row_disappears` lock in the evidence behind D1 to D3.
+`test_stress_test_file` and `test_no_row_disappears` (from Felipe's version) lock in the evidence behind D1 to D3.
 
 **Alternatives:** plain `assert` scripts run with `python tests/test_x.py` (Elena's original),
 writing into `tests/tmp/`.
@@ -198,7 +198,7 @@ The two patches the team agreed (exclude-all duplicates, CLI tests, root `cli.py
 5. `data/stress_test.csv` added to the repo and exported to `results/stress_test/`.
 6. README, DESIGN.md and AI_DISCLOSURE.md rewritten for the group version.
 
-## D12. Read rows with the csv module first, keep the real line number (feedback: Juan, Alejo)
+## D12. Read rows with the csv module first, keep the real line number (feedback: Juan Camilo · Alejandro · Elena)
 
 **Chosen:** `csv_rows.read_rows` reads the file with `csv.reader` **before** pandas. Every row
 keeps the line where it starts (`reader.line_num`), and rows with extra or missing fields are
@@ -231,11 +231,11 @@ adding transactions while fixing the bad rows. Cost: the bad rows move to the en
 
 | Feedback | Decision | Tests |
 |---|---|---|
-| N/A for currencies with no expenses (Felipe) | D7 | `test_ranking_lists_currency_with_no_rows_as_na`, `test_ranking_with_no_valid_rows_shows_every_currency_as_na`, `test_exported_ranking_writes_na_text` |
-| Exclude and flag all copies of a duplicate id (Felipe, Lorena, Juan) | D2 | `test_three_copies_are_all_flagged_and_excluded`, `test_duplicate_with_a_malformed_copy_flags_both`, `test_sample_file_reports_bad_rows` |
-| Extra fields before line numbers (Juan, Alejo) | D12 | `test_line_numbers_count_blank_lines`, `test_line_numbers_with_a_quoted_line_break`, `test_row_with_missing_fields_is_reported_not_shifted`, `test_malformed_sample_matches_the_file_lines`, `test_non_utf8_file_is_one_clear_error` |
+| N/A for currencies with no expenses (Felipe · Mads) | D7 | `test_ranking_lists_currency_with_no_rows_as_na`, `test_ranking_with_no_valid_rows_shows_every_currency_as_na`, `test_exported_ranking_writes_na_text` |
+| Exclude and flag all copies of a duplicate id (Felipe · Lorena · Juan Camilo · Elena) | D2 | `test_three_copies_are_all_flagged_and_excluded`, `test_duplicate_with_a_malformed_copy_flags_both`, `test_sample_file_reports_bad_rows` |
+| Extra fields before line numbers (Juan Camilo · Alejandro · Elena) | D12 | `test_line_numbers_count_blank_lines`, `test_line_numbers_with_a_quoted_line_break`, `test_row_with_missing_fields_is_reported_not_shifted`, `test_malformed_sample_matches_the_file_lines`, `test_non_utf8_file_is_one_clear_error` |
 | Protect invalid records when Practice 1 saves (Alejo) | D13 | `test_load_and_save_cycle_keeps_invalid_rows`, `test_malformed_rows_survive_a_save`, `test_next_id_skips_ids_of_invalid_rows`, `test_release1_line_numbers_count_blank_lines`, `test_add_keeps_invalid_rows_and_warns`, `test_add_is_blocked_when_header_is_wrong` |
-| Commit reference, AI checks, explain the logic (Alejo, Lorena) | - | README, AI_DISCLOSURE.md (5 checks with expected / actual / correction) |
+| Commit reference, AI checks, explain the logic (Alejandro · Lorena · Elena) | - | README, AI_DISCLOSURE.md (5 checks with expected / actual / correction) |
 
 38 -> 58 tests. New sample `data/sample_malformed.csv`, exported to `results/malformed_sample/`.
 

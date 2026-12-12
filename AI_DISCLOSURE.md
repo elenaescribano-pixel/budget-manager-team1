@@ -23,7 +23,7 @@ the inputs to this one.
 - Each of us wrote and submitted our own version; the ideas being merged are ours.
 - We chose the rules (duplicate policy, cleaning, closed lists) after discussing the stress
   test results, and every member can explain the module they present.
-- We reran `python -m pytest -q` (38 passed) and the four demo commands on our own laptops and
+- We reran `python -m pytest -q` (38 passed at that point; 58 after the feedback round) and the four demo commands on our own laptops and
   compared the numbers with the hand-calculated values in the tests
   (EUR 6200 / 3440 / 2760, housing 2400 / 3440 = 69.77%).
 
