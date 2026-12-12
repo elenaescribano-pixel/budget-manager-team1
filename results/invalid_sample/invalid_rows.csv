@@ -1,0 +1,14 @@
+row,id,date,kind,category,amount,currency,reason
+3,T102,2026-09-04,expense,food,35.50,EUR,"duplicate id 'T102' (rows 3, 4; all copies excluded)"
+4,T102,2026-09-05,expense,food,12.00,EUR,"duplicate id 'T102' (rows 3, 4; all copies excluded)"
+5,T103,2026-13-45,expense,transport,20.00,EUR,date must be a real date in format YYYY-MM-DD (got '2026-13-45')
+6,T104,2026-09-07,expense,food,abc,EUR,amount must be a number (got 'abc')
+7,T105,2026-09-08,expense,food,-5,EUR,amount must be > 0 (got '-5')
+8,T106,2026-09-09,expense,food,0,EUR,amount must be > 0 (got '0')
+9,T107,2026-09-10,expense,food,inf,EUR,amount must be a finite number (got 'inf')
+10,T108,2026-09-11,gift,food,10.00,EUR,"kind must be one of expense, income (got 'gift')"
+11,T109,2026-09-12,expense,unicorns,3.00,EUR,"category must be one of food, transport, housing, leisure, health, salary, other (got 'unicorns')"
+12,T110,2026-09-13,expense,food,7.00,GBP,"currency must be one of EUR, USD (got 'GBP')"
+13,abc,2026-09-14,expense,food,9.00,EUR,id must be 'T' followed by 3 digits (got 'abc')
+14,T111,,expense,food,4.00,EUR,date is missing
+15,T112,05/09/2026,expense,leisure,15.00,USD,date must be a real date in format YYYY-MM-DD (got '05/09/2026')

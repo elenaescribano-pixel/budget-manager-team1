@@ -1,0 +1,15 @@
+[project]
+name = "budget-manager"
+version = "2.0.0"
+description = "Personal budget manager: Release 1 (plain Python) and Release 2 (pandas analysis)"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = ["pandas>=3.0"]
+
+[dependency-groups]
+dev = ["pytest>=8"]
+
+[tool.pytest.ini_options]
+# Lets pytest import budget_manager from src/ without setting PYTHONPATH.
+pythonpath = ["src"]
+testpaths = ["tests"]

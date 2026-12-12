@@ -1,0 +1,16 @@
+row,id,date,kind,category,amount,currency,reason
+8,T007,2026-02-30,expense,transport,5,EUR,date must be a real date in format YYYY-MM-DD (got '2026-02-30')
+9,T008,2026/10/01,expense,transport,5,EUR,date must be a real date in format YYYY-MM-DD (got '2026/10/01')
+10,T009,2026-10-10,expense,transport,"12,50",EUR,"amount must be a number (got '12,50')"
+11,T010,2026-10-11,expense,transport,NaN,EUR,amount must be a number (got 'NaN')
+12,T011,2026-10-12,expense,transport,inf,EUR,amount must be a finite number (got 'inf')
+13,T012,2026-10-13,expense,transport,,EUR,amount is missing
+14,T013,2026-10-14,expense,transport,-5,EUR,amount must be > 0 (got '-5')
+15,T014,2026-10-15,expense,transport,0,EUR,amount must be > 0 (got '0')
+16,T015,2026-10-16,refund,unicorns,abc,GBP,"kind must be one of expense, income (got 'refund'); category must be one of food, transport, housing, leisure, health, salary, other (got 'unicorns'); currency must be one of EUR, USD (got 'GBP'); amount must be a number (got 'abc')"
+17,T016,2026-10-17,expense,transport,30,EUR,"duplicate id 'T016' (rows 17, 18; all copies excluded)"
+18,T016,2026-10-18,expense,transport,300,EUR,"duplicate id 'T016' (rows 17, 18; all copies excluded)"
+19,T017,bad-date,expense,transport,7,EUR,"duplicate id 'T017' (rows 19, 20; all copies excluded); date must be a real date in format YYYY-MM-DD (got 'bad-date')"
+20,T017,2026-10-19,expense,transport,7,EUR,"duplicate id 'T017' (rows 19, 20; all copies excluded)"
+21,t018,2026-10-20,expense,transport,8,EUR,id must be 'T' followed by 3 digits (got 't018')
+22,,2026-10-21,expense,transport,9,EUR,id is missing
