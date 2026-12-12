@@ -4,7 +4,7 @@ Command-line app to record personal income and expenses (**Release 1**) and to a
 transactions file with **pandas** (**Release 2**): data-quality checks, per-currency summaries,
 a category ranking with percentages, filters and CSV exports.
 
-**Team:** Alejandro, Elena, Felipe, Juan Camilo, Lorena, Mads (Programming with Python, MSc in Computer Science & Digital Innovation, IE University)
+**Team:** Alejandro, Elena, Felipe, Juan Camilo, Lorena, Mads (Programming with Python, MSc Fintech & MSc in Computer Science & Digital Innovation, IE University)
 **Submitted version:** commit `<fill in after the final push>`
 
 ## Where this version comes from
