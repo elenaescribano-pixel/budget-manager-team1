@@ -1,0 +1,8 @@
+row,id,date,kind,category,amount,currency,reason
+3,T202,2026-10-02,expense,food,25.00,EUR,"extra fields (expected 6, got 7)"
+6,T204,2026-10-05,expense,leisure,,,"missing fields (expected 6, got 4)"
+7,T205,2026-10-06,expense,food,30.00,EUR,"duplicate id 'T205' (rows 7, 8, 9; all copies excluded until resolved)"
+8,T205,2026-10-07,expense,food,30.00,EUR,"duplicate id 'T205' (rows 7, 8, 9; all copies excluded until resolved)"
+9,T205,2026-10-08,expense,food,31.00,EUR,"duplicate id 'T205' (rows 7, 8, 9; all copies excluded until resolved)"
+10,T206,2026-10-09,expense,housing,600.00,EUR,"extra fields (expected 6, got 8); duplicate id 'T206' (rows 10, 11; all copies excluded until resolved)"
+11,T206,2026-10-09,expense,housing,600.00,EUR,"duplicate id 'T206' (rows 10, 11; all copies excluded until resolved)"

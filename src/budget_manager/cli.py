@@ -91,25 +91,33 @@ def show_report(transactions):
 
 
 def run_release_1(args):
-    transactions, errors = storage.load_transactions(args.file)
+    loaded = storage.read_file(args.file)
+    transactions = loaded.transactions
 
     # Warn about the rows that could not be loaded (on the error channel, stderr).
-    for error in errors:
+    for error in loaded.errors:
         print(f"Skipped {error}", file=sys.stderr)
 
     if args.command == COMMAND_ADD:
-        if errors:
-            # If we saved now, the bad rows would disappear from the file without warning.
-            print("Cannot add: fix the rows above in the file first.", file=sys.stderr)
+        if loaded.file_error:
+            # The header or the encoding is wrong: no row could be read, so saving now
+            # would replace the whole file. Refuse and leave the file untouched.
+            print("Cannot add: fix the file problem above first (the file was not changed).",
+                  file=sys.stderr)
             sys.exit(1)
         try:
             new = services.add_transaction(transactions, args.date, args.kind,
-                                           args.category, args.amount, args.currency)
+                                           args.category, args.amount, args.currency,
+                                           reserved_ids=loaded.used_ids())
         except ValueError as error:
             print(f"Error: {error}", file=sys.stderr)
             sys.exit(1)
-        storage.save_transactions(args.file, transactions)
+        # Invalid rows are written back unchanged (professor feedback): saving never deletes them.
+        storage.save_transactions(args.file, transactions, keep_rows=loaded.rejected)
         print(f"Added {new}")
+        if loaded.rejected:
+            print(f"Kept {len(loaded.rejected)} invalid row(s) unchanged at the end of "
+                  f"{args.file}; they are not counted until you fix them.", file=sys.stderr)
 
     elif args.command == COMMAND_LIST:
         show_list(transactions)

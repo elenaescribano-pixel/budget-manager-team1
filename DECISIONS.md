@@ -46,7 +46,10 @@ spot (keep-first duplicates) was easy to fix.
 ## D2. Duplicate ids: exclude every copy
 
 **Chosen:** if an id appears more than once, every row with that id is invalid
-(`duplicated(keep=False)`), and the message lists all the rows: `duplicate id 'T102' (rows 3, 4; all copies excluded)`.
+(`duplicated(keep=False)`), and the message lists all the rows: `duplicate id 'T102' (rows 3, 4; all copies excluded until resolved)`.
+After the professor's feedback (Felipe, Lorena, Juan) the rule is applied everywhere: copies with
+extra or missing fields count as copies, and Release 1 (`storage.py`), which still kept the first
+copy, now rejects every copy too. No copy is used until the user resolves the ambiguity.
 
 **Alternatives:** keep the first copy (Elena, Felipe, Juan Camilo, Lorena: four of six);
 keep the first *valid* copy (Lorena's version in practice).
@@ -117,8 +120,10 @@ two decimals.
 ## D7. Totals per currency, denominator visible, N/A when it is zero
 
 **Chosen:** `currency` is a group column in every summary. The ranking has a
-`currency_total_expenses` column (the denominator) and a `(no expenses)` row with `share_pct`
-N/A when a currency has income only. The CLI prints the formula under the table.
+`currency_total_expenses` column (the denominator) and a `(no expenses)` row with `rank` and
+`share_pct` N/A for **every supported currency without expenses** (income only, no rows, or
+nothing left after a filter). Before the feedback (Felipe), a currency with no rows at all
+vanished from the exported ranking. The CLI prints the formula under the table.
 
 **Alternatives:** denominator only in the README (Felipe); N/A printed but not exported (Mads).
 
@@ -152,7 +157,7 @@ README said 3.10).
 
 ## D10. Tests: pytest, temporary folders, the stress test as a test
 
-**Chosen:** 38 pytest tests. `main(argv)` lets tests call the real commands (Alejandro).
+**Chosen:** 58 pytest tests (38 before the feedback round). `main(argv)` lets tests call the real commands (Alejandro).
 `tmp_path` for temporary files. One test runs `python cli.py` as a separate program (Mads).
 `test_stress_test_file` and `test_no_row_disappears` lock in the evidence behind D1 to D3.
 
@@ -192,3 +197,45 @@ The two patches the team agreed (exclude-all duplicates, CLI tests, root `cli.py
    32 -> 38 tests.
 5. `data/stress_test.csv` added to the repo and exported to `results/stress_test/`.
 6. README, DESIGN.md and AI_DISCLOSURE.md rewritten for the group version.
+
+## D12. Read rows with the csv module first, keep the real line number (feedback: Juan, Alejo)
+
+**Chosen:** `csv_rows.read_rows` reads the file with `csv.reader` **before** pandas. Every row
+keeps the line where it starts (`reader.line_num`), and rows with extra or missing fields are
+flagged (`extra fields (expected 6, got 7)`) before any value is interpreted. pandas then builds
+the table from those rows. Both releases use the same module.
+
+**Alternatives:** `pd.read_csv` with `on_bad_lines` (drops or warns, but loses the line number);
+counting rows with `enumerate` or `index + 2` (wrong after a blank line or a quoted line break).
+
+**Why:** a row with an extra field shifts the columns, so its values cannot be trusted; and a
+line number that does not match the editor sends the user to the wrong row. Checked by hand:
+the old code reported line 5 as row 3.
+
+## D13. Release 1 never drops invalid rows when it saves (feedback: Alejo)
+
+**Chosen:** `storage.read_file` returns the valid transactions **and** the rejected rows with
+their raw values. `add` saves the valid ones plus the new one and writes every rejected row back
+unchanged at the end of the file, with a warning. New ids skip the ids of rejected rows. A wrong
+header or encoding still blocks `add` (nothing can be read safely, so nothing is written).
+
+**Alternatives:** block `add` while the file has invalid rows (our submitted version: safe, but
+the user cannot work at all); a separate quarantine file (the bad rows leave the file the user
+edits, and are easy to forget); keep the rows in their original position (needs the line of
+every valid transaction; more code for little gain).
+
+**Why:** the file stays the single source of truth, no data is lost, and the user can keep
+adding transactions while fixing the bad rows. Cost: the bad rows move to the end of the file.
+
+## Changes made after the professor's feedback (Practice 2 review)
+
+| Feedback | Decision | Tests |
+|---|---|---|
+| N/A for currencies with no expenses (Felipe) | D7 | `test_ranking_lists_currency_with_no_rows_as_na`, `test_ranking_with_no_valid_rows_shows_every_currency_as_na`, `test_exported_ranking_writes_na_text` |
+| Exclude and flag all copies of a duplicate id (Felipe, Lorena, Juan) | D2 | `test_three_copies_are_all_flagged_and_excluded`, `test_duplicate_with_a_malformed_copy_flags_both`, `test_sample_file_reports_bad_rows` |
+| Extra fields before line numbers (Juan, Alejo) | D12 | `test_line_numbers_count_blank_lines`, `test_line_numbers_with_a_quoted_line_break`, `test_row_with_missing_fields_is_reported_not_shifted`, `test_malformed_sample_matches_the_file_lines`, `test_non_utf8_file_is_one_clear_error` |
+| Protect invalid records when Practice 1 saves (Alejo) | D13 | `test_load_and_save_cycle_keeps_invalid_rows`, `test_malformed_rows_survive_a_save`, `test_next_id_skips_ids_of_invalid_rows`, `test_release1_line_numbers_count_blank_lines`, `test_add_keeps_invalid_rows_and_warns`, `test_add_is_blocked_when_header_is_wrong` |
+| Commit reference, AI checks, explain the logic (Alejo, Lorena) | - | README, AI_DISCLOSURE.md (5 checks with expected / actual / correction) |
+
+38 -> 58 tests. New sample `data/sample_malformed.csv`, exported to `results/malformed_sample/`.
+

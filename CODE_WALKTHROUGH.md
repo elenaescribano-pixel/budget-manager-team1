@@ -12,15 +12,16 @@ budget-manager/
     models.py                Release 1: the Transaction class + FIELDS (the 6 column names)
     validation.py            Release 1: one check per field + the allowed lists
     services.py              Release 1: add, totals, balance (no print, no files)
-    storage.py               Release 1: load/save CSV with the csv module
+    csv_rows.py              Both releases: csv.reader pre-scan, real line numbers, extra/missing fields
+    storage.py               Release 1: load/save CSV; invalid rows kept when saving
     analysis.py              Release 2: ALL the pandas code (no print, no files read except load_csv)
     cli.py                   argparse commands; the only file that prints
   tests/
-    test_budget.py           13 tests, Release 1
-    test_analysis.py         17 tests, Release 2 functions
-    test_cli.py              8 tests, the real commands
+    test_budget.py           17 tests, Release 1
+    test_analysis.py         31 tests, Release 2 functions
+    test_cli.py              10 tests, the real commands
   data/                      sample_valid (22 rows), sample_invalid (15 rows), stress_test (24 rows),
-                             sample_transactions (Release 1 sample)
+                             sample_malformed (feedback cases), sample_transactions (Release 1 sample)
   results/                   committed example exports
 ```
 
@@ -42,22 +43,42 @@ from budget_manager.cli import main
 
 ## 2. `analysis.py`: the pipeline
 
+### `csv_rows.read_rows(path)` (new after the feedback, used by both releases)
+
+```python
+reader = csv.reader(f)
+next_line = 1
+for record in reader:
+    line = next_line
+    next_line = reader.line_num + 1
+    if not is_blank(record):
+        rows.append((line, record))
+```
+
+- `csv.reader` splits each line into a list of fields and handles quotes (`"12,50"` stays one field).
+- `reader.line_num` is how many lines have been read so far, so the next row **starts** on
+  `line_num + 1`. That is the line an editor shows, even after blank lines or a quoted line break.
+- `shape_problem(fields, header)` returns `"extra fields (expected 6, got 7)"`,
+  `"missing fields (...)"` or `""`. This happens **before** any value is interpreted (Juan's feedback).
+- `duplicate_reason(id_, lines)` builds the same duplicate message for both releases.
+
 ### `load_csv(path)`
 
 ```python
-if not file.exists():
-    raise FileNotFoundError(f"File not found: {file}")
-df = pd.read_csv(file, dtype=str, keep_default_na=False)
-except pd.errors.EmptyDataError: raise ValueError(...)
+header, rows = csv_rows.read_rows(file)
+table = [(fields + [""] * width)[:width] for _, fields in rows]
+df = pd.DataFrame(table, columns=header, dtype=str)
+df.attrs[ROW_NUMBERS] = [line for line, _ in rows]
+df.attrs[SHAPE_ERRORS] = [csv_rows.shape_problem(fields, header) for _, fields in rows]
 ```
 
-- We raise, we do not print: printing is the CLI's job.
-- `dtype=str`: pandas must not guess types. Without it `62.40` becomes the number `62.4` and an
-  id like `001` could lose its zeros. We want to see exactly what was typed.
-- `keep_default_na=False`: without it, an empty cell and the text `NaN` both become `NaN`, and
-  we could not tell "amount is missing" from "amount is the word NaN". With it, empty is `""`.
-- `EmptyDataError` is what pandas raises for a 0-byte file (no header at all). We turn it into a
-  `ValueError` with a clear message.
+- We raise, we do not print: printing is the CLI's job (missing file, 0-byte file, non-UTF-8 file).
+- A broken row is padded / cut to 6 values **only so it fits in the table**; `SHAPE_ERRORS`
+  remembers it is broken, so it is never analysed.
+- `dtype=str`: pandas must not guess types. Every cell stays exactly what was typed, and an empty
+  cell is `""` (not `NaN`), so "amount is missing" and "amount is the word NaN" are different.
+- `df.attrs` is a dictionary that travels with the DataFrame: the real line numbers and the shape
+  errors go there.
 
 ### `check_columns(df)` and `check_not_empty(df)`
 
@@ -67,7 +88,7 @@ missing = [column for column in FIELDS if column not in df.columns]
 
 A list comprehension: keep every expected column that is not in the file. If the list is not
 empty, raise one error naming all of them. `check_not_empty` raises if there is a header but
-`len(df) == 0`.
+`len(df) == 0` (a broken row still counts as a row).
 
 ### `add_reason(data, mask, messages)` (the helper behind all validation)
 
@@ -86,13 +107,16 @@ Read it as five steps.
 **Step 1. Copy and number the rows.**
 
 ```python
-data = df[FIELDS].copy()
-data["row"] = data.index + 2
+data = df[FIELDS].copy().astype(object)
+data["row"] = df.attrs.get(ROW_NUMBERS, ...)
+shape = pd.Series(df.attrs.get(SHAPE_ERRORS, ...), index=data.index)
 data["reason"] = ""
 ```
 
-`.copy()` so we never change the caller's DataFrame. The index starts at 0 and line 1 of the
-file is the header, so the first data row is file row 2. `reason` starts empty for every row.
+`.copy()` so we never change the caller's DataFrame. `row` is the real file line from
+`read_rows`. `reason` starts empty for every row. Right after cleaning, rule A adds the shape
+error (`add_reason(data, broken, shape)`) and `well_formed = `broken`: every value rule below is
+combined with `well_formed`, so a shifted row gets one clear reason, not five wrong ones.
 
 **Step 2. Harmless cleaning.**
 
@@ -139,17 +163,17 @@ The messages are built for the whole column at once:
 Text + Series + text gives a Series with one message per row, each with that row's value.
 `add_reason` then keeps only the rows where the mask is True.
 
-The duplicate message lists all the rows with the same id. A small dictionary is built first:
+The duplicate message lists all the lines with the same id. Duplicates are checked on **all**
+rows, also the broken ones (a broken copy is still a copy):
 
 ```python
-rows_by_id = {}
-for id_, row in zip(data.loc[repeated, "id"], data.loc[repeated, "row"]):
-    rows_by_id[id_] = f"{rows_by_id[id_]}, {row}" if id_ in rows_by_id else str(row)
+repeated = has_id & data["id"].duplicated(keep=False)
+lines_by_id = data[repeated].groupby("id")["row"].apply(list).to_dict()
 ```
 
-`zip` walks the ids and row numbers of the repeated rows in pairs. The conditional expression
-(`x if condition else y`, Session 7) either starts the text (`"3"`) or adds to it (`"3, 4"`).
-Result: `{"T102": "3, 4"}`. Then `.map(...)` looks up that text for every row.
+`groupby("id")["row"].apply(list)` collects the lines of each repeated id: `{"T102": [3, 4]}`.
+Then `.map(...)` builds `duplicate id 'T102' (rows 3, 4; all copies excluded until resolved)` for
+every copy.
 
 The amount needs three masks, in this order:
 
@@ -221,9 +245,10 @@ ranking["share_pct"] = ranking["total_expenses"] / ranking["currency_total_expen
 - `transform("sum")` is like `sum`, but instead of one row per currency it returns the total
   **on every row** of that currency, so we can divide row by row. That total is the
   denominator, and we keep it as a column so anyone can check the %.
-- Currencies with only income have no expense rows, so they would vanish. We add a
-  `(no expenses)` row for them with `share_pct = NaN`; the CLI prints NaN as `N/A`
-  (`na_rep="N/A"`) and the export writes `N/A`.
+- A currency with no expenses (only income, no rows at all, or nothing left after a filter)
+  would vanish. For **every** currency in `ALLOWED_CURRENCIES` that is missing we add a
+  `(no expenses)` row with `share_pct = NaN` and `rank = "N/A"`; the CLI prints NaN as `N/A`
+  (`na_rep="N/A"`) and the export writes `N/A` (Felipe's feedback).
 - `sort_values([...], ascending=[True, False, True])`: currency A to Z, biggest spending
   first, ties alphabetical.
 
@@ -270,20 +295,27 @@ table.to_csv(path, index=False, na_rep="N/A")
   na_rep="N/A", float_format="{:.2f}".format)`.
 - `run_validate`: quality report only; exit code 1 if anything is invalid, so a script can stop
   before analysing a bad file.
-- `run_release_1`: blocks `add` when the file has invalid rows, because saving would rewrite
-  the file without them.
+- `run_release_1`: `storage.read_file` gives valid transactions + rejected rows. `add` passes
+  `reserved_ids=loaded.used_ids()` (so the new id never repeats the id of a bad row), saves with
+  `keep_rows=loaded.rejected` (bad rows written back unchanged) and warns on stderr. Only a
+  wrong header or encoding blocks `add`, because then nothing could be read safely.
 
-## 4. Release 1 files (from Practice 1, unchanged except comments)
+## 4. Release 1 files (from Practice 1; storage and services updated after the feedback)
 
 - `models.py`: `Transaction.__init__` calls one `validate_*` function per field, so an invalid
   transaction can never exist. `to_dict()` for saving, `__str__` for printing.
 - `validation.py`: `validate_amount` uses `math.isfinite` before `<= 0`, because `nan <= 0`
   is False and would slip through. The allowed lists here are imported by `analysis.py`.
-- `services.py`: `next_id` finds the highest number and formats `T{n:03d}`.
-- `storage.py`: `csv.DictReader`, `enumerate(reader, start=2)` for row numbers, and a safe save
-  (write a `.tmp` file, then `replace` the real file).
+- `services.py`: `next_id` finds the highest number among valid ids **and** `reserved_ids`
+  (ids of invalid rows still in the file) and formats `T{n:03d}`.
+- `storage.py`: `read_file` uses `csv_rows.read_rows` (real line numbers, extra/missing fields),
+  rejects **every** copy of a duplicate id, and returns a `LoadedFile` (a dataclass with
+  `transactions`, `rejected` and `file_error`). Each `RejectedRow` keeps its line, its raw fields
+  and the reason. `save_transactions(path, transactions, keep_rows)` writes the valid rows, then
+  the rejected rows unchanged, with a safe save (write a `.tmp` file, then `replace` the real
+  file). `load_transactions` still returns `(transactions, errors)` as in Practice 1.
 
-## 5. Tests (38)
+## 5. Tests (58)
 
 Run: `python -m pytest -q`. `pyproject.toml` sets `pythonpath = ["src"]`, so pytest finds
 the package.
@@ -310,5 +342,9 @@ the package.
 | How do you protect the input file? | Compare resolved paths before writing anything | `export_reports` |
 | Why does `main` take `argv`? | So tests can run the real commands | `main(argv=None)` |
 | What happens with `1e2`? | It is a valid number (100); documented as a limitation | README |
-| What if the file has a blank line? | pandas skips it, so later row numbers are one lower; documented | README |
+| What if the file has a blank line? | It is skipped, but the line numbers stay real: they come from `reader.line_num` | `csv_rows.read_rows` |
+| What about a row with an extra field? | Found by the csv pre-scan before pandas; reported as `extra fields (expected 6, got 7)`, never analysed | `shape_problem` |
+| Why is the first copy of a duplicate not kept? | File order is not evidence; all copies are excluded and flagged until the user resolves it | `duplicated(keep=False)`, `storage.read_file` |
+| What happens to bad rows when `add` saves? | They are written back unchanged at the end, with a warning | `save_transactions(keep_rows=...)` |
+| Why does USD show N/A in the ranking? | No USD expenses: 0 / 0 has no %, so rank and share are N/A instead of disappearing | `category_ranking` |
 | Why float, not Decimal? | pandas stores Decimal as Python objects; we round to 2 decimals; stress test gives the same 262.80 as Decimal | D6 |

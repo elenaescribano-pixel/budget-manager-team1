@@ -1,6 +1,6 @@
 row,id,date,kind,category,amount,currency,reason
-3,T102,2026-09-04,expense,food,35.50,EUR,"duplicate id 'T102' (rows 3, 4; all copies excluded)"
-4,T102,2026-09-05,expense,food,12.00,EUR,"duplicate id 'T102' (rows 3, 4; all copies excluded)"
+3,T102,2026-09-04,expense,food,35.50,EUR,"duplicate id 'T102' (rows 3, 4; all copies excluded until resolved)"
+4,T102,2026-09-05,expense,food,12.00,EUR,"duplicate id 'T102' (rows 3, 4; all copies excluded until resolved)"
 5,T103,2026-13-45,expense,transport,20.00,EUR,date must be a real date in format YYYY-MM-DD (got '2026-13-45')
 6,T104,2026-09-07,expense,food,abc,EUR,amount must be a number (got 'abc')
 7,T105,2026-09-08,expense,food,-5,EUR,amount must be > 0 (got '-5')

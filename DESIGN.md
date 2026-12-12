@@ -11,7 +11,9 @@ are removed, `kind` and `category` are lower-cased and `currency` is upper-cased
 an impossible date (`2026-13-45`), a date in another format (`05/09/2026`), a decimal comma
 (`12,50`), a non-numeric, non-finite or non-positive amount, an id in lower case, or an unknown
 currency is reported as an invalid row, with its file row number, every reason and the wrong
-value. For duplicate ids, every row that shares the id is reported and excluded: the program
+value. A row with extra or missing fields is reported before any value is read. For duplicate ids,
+every row that shares the id (malformed copies included) is reported and excluded until the user
+resolves it, in both releases: the program
 cannot know which copy is right, must not silently pick one, and must never count a
 transaction twice. The original file is never modified; invalid rows are listed and exported to
 `invalid_rows.csv` so the user can fix the source.
@@ -20,7 +22,7 @@ transaction twice. The original file is never modified; invalid rows are listed 
 
 ```
 CSV file
-  -> load_csv            (read every cell as text)
+  -> load_csv            (csv module first: extra/missing fields + real line numbers; then every cell as text)
   -> check_columns       (6 columns present?)
   -> check_not_empty     (any rows?)
   -> split_valid_invalid (one mask per rule -> valid table + invalid table with reasons)

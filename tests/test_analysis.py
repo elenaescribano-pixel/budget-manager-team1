@@ -13,6 +13,7 @@ PROJECT = Path(__file__).parent.parent
 VALID_FILE = PROJECT / "data" / "sample_valid.csv"
 INVALID_FILE = PROJECT / "data" / "sample_invalid.csv"
 STRESS_FILE = PROJECT / "data" / "stress_test.csv"
+MALFORMED_FILE = PROJECT / "data" / "sample_malformed.csv"
 HEADER = "id,date,kind,category,amount,currency\n"
 
 
@@ -140,7 +141,7 @@ def test_duplicate_id_excludes_all_copies():
     assert "T102" not in valid["id"].tolist()    # no copy enters the analysis
     rejected = invalid[invalid["id"] == "T102"]
     assert rejected["row"].tolist() == [3, 4]    # both rows are listed as invalid
-    assert set(rejected["reason"]) == {"duplicate id 'T102' (rows 3, 4; all copies excluded)"}
+    assert set(rejected["reason"]) == {"duplicate id 'T102' (rows 3, 4; all copies excluded until resolved)"}
 
 
 def test_no_row_disappears():
@@ -167,9 +168,9 @@ def test_stress_test_file():
     # A row with four problems lists all four.
     assert reasons[16].count(";") == 3
     # T017: the first copy has a bad date, the second is fine. Both are excluded.
-    assert reasons[19] == ("duplicate id 'T017' (rows 19, 20; all copies excluded); "
+    assert reasons[19] == ("duplicate id 'T017' (rows 19, 20; all copies excluded until resolved); "
                            "date must be a real date in format YYYY-MM-DD (got 'bad-date')")
-    assert reasons[20] == "duplicate id 'T017' (rows 19, 20; all copies excluded)"
+    assert reasons[20] == "duplicate id 'T017' (rows 19, 20; all copies excluded until resolved)"
     eur = analysis.overview(valid).iloc[0]
     assert (eur["currency"], eur["total_expenses"]) == ("EUR", 262.8)
 
@@ -291,3 +292,128 @@ def test_file_with_only_extra_field_rows_is_not_an_empty_dataset(tmp_path):
     assert invalid["row"].tolist() == [2]
     assert invalid["row"].dtype == int
     assert invalid["reason"].tolist() == ["extra fields (expected 6, got 7)"]
+
+
+# --- 7. Professor feedback round (Felipe, Alejo, Lorena, Juan) ---
+# 7a. Exported ranking: every currency appears; no expenses -> rank N/A, share_pct N/A.
+def test_ranking_lists_currency_with_no_rows_as_na():
+    valid, _ = load_valid(VALID_FILE)
+    september = analysis.filter_transactions(valid, month="2026-09")  # no USD rows at all
+    ranking = analysis.category_ranking(september)
+    usd = ranking[ranking["currency"] == "USD"]
+    assert usd["category"].tolist() == ["(no expenses)"]
+    assert usd["rank"].tolist() == ["N/A"]
+    assert usd["total_expenses"].tolist() == [0.0]
+    assert usd["share_pct"].isna().all()
+    eur = ranking[ranking["currency"] == "EUR"]
+    assert eur["rank"].tolist() == [1, 2, 3, 4]  # EUR keeps its normal ranking
+
+
+def test_ranking_with_no_valid_rows_shows_every_currency_as_na():
+    valid, _ = load_valid(VALID_FILE)
+    nothing = valid[valid["id"] == "none"]
+    ranking = analysis.category_ranking(nothing)
+    assert ranking["currency"].tolist() == ["EUR", "USD"]
+    assert ranking["rank"].tolist() == ["N/A", "N/A"]
+    assert ranking["share_pct"].isna().all()
+
+
+def test_exported_ranking_writes_na_text(tmp_path):
+    valid, invalid = load_valid(INVALID_FILE)  # EUR has only income
+    analysis.export_reports(valid, invalid, tmp_path, INVALID_FILE)
+    lines = (tmp_path / "category_ranking.csv").read_text(encoding="utf-8").splitlines()
+    assert lines[1] == "EUR,N/A,(no expenses),0.0,0.0,N/A"
+    assert lines[2] == "USD,1,health,25.0,25.0,100.0"
+
+
+# 7b. Duplicate ids: ALL copies excluded and flagged, also malformed copies.
+def test_three_copies_are_all_flagged_and_excluded(tmp_path):
+    path = tmp_path / "three_copies.csv"
+    path.write_text(HEADER
+                    + "T001,2026-09-01,income,salary,100.00,EUR\n"
+                    + "T002,2026-09-02,expense,food,10.00,EUR\n"
+                    + "T002,2026-09-03,expense,food,20.00,EUR\n"
+                    + "T002,2026-09-04,expense,food,30.00,EUR\n", encoding="utf-8")
+    valid, invalid = load_valid(path)
+    assert valid["id"].tolist() == ["T001"]
+    assert invalid["row"].tolist() == [3, 4, 5]
+    assert set(invalid["reason"]) == {"duplicate id 'T002' (rows 3, 4, 5; all copies excluded until resolved)"}
+    eur = analysis.overview(valid).iloc[0]
+    assert eur["total_expenses"] == 0.0  # no copy is counted, not even the first
+
+
+def test_duplicate_with_a_malformed_copy_flags_both(tmp_path):
+    # The first copy has an extra field, the second looks fine. Keeping the "fine" one
+    # would still be a guess: both are excluded and both reasons are listed.
+    path = tmp_path / "dup_malformed.csv"
+    path.write_text(HEADER
+                    + "T001,2026-09-01,expense,food,10.00,EUR,x\n"
+                    + "T001,2026-09-01,expense,food,10.00,EUR\n", encoding="utf-8")
+    valid, invalid = load_valid(path)
+    assert len(valid) == 0
+    assert invalid["reason"].tolist() == [
+        "extra fields (expected 6, got 7); duplicate id 'T001' (rows 2, 3; all copies excluded until resolved)",
+        "duplicate id 'T001' (rows 2, 3; all copies excluded until resolved)",
+    ]
+
+
+# 7c. Rows with extra / missing fields are found BEFORE line numbers are derived,
+#     and every reported row number is the real line in the file.
+def test_line_numbers_count_blank_lines(tmp_path):
+    path = tmp_path / "blank_lines.csv"
+    path.write_text(HEADER
+                    + "T001,2026-09-01,income,salary,100.00,EUR\n"
+                    + "\n"
+                    + "   \n"
+                    + "T002,2026-09-02,expense,food,abc,EUR\n", encoding="utf-8")
+    valid, invalid = load_valid(path)
+    assert valid["row"].tolist() == [2]
+    assert invalid["row"].tolist() == [5]  # line 5 in an editor (two blank lines before it)
+
+
+def test_line_numbers_with_a_quoted_line_break(tmp_path):
+    # One row that takes two lines (a line break inside quotes) must not shift the rows after it.
+    path = tmp_path / "multiline.csv"
+    path.write_text(HEADER
+                    + 'T001,2026-09-01,expense,"fo\nod",10.00,EUR\n'
+                    + "T002,2026-09-02,expense,food,-1,EUR\n", encoding="utf-8")
+    _, invalid = load_valid(path)
+    assert invalid["row"].tolist() == [2, 4]
+
+
+def test_row_with_missing_fields_is_reported_not_shifted(tmp_path):
+    path = tmp_path / "missing_fields.csv"
+    path.write_text(HEADER
+                    + "T001,2026-09-01,expense,food\n"
+                    + "T002,2026-09-02,expense,food,5.00,EUR\n", encoding="utf-8")
+    valid, invalid = load_valid(path)
+    assert invalid["row"].tolist() == [2]
+    assert invalid["reason"].tolist() == ["missing fields (expected 6, got 4)"]
+    assert list(zip(valid["row"], valid["id"])) == [(3, "T002")]
+
+
+def test_malformed_sample_matches_the_file_lines():
+    # Every row number in the report points at the line of the file that has that id.
+    valid, invalid = load_valid(MALFORMED_FILE)
+    lines = MALFORMED_FILE.read_text(encoding="utf-8").splitlines()
+    for row, id_ in zip(invalid["row"], invalid["id"]):
+        assert lines[row - 1].startswith(id_ + ",")
+    assert valid["id"].tolist() == ["T201", "T203", "T207"]
+    assert invalid["row"].tolist() == [3, 6, 7, 8, 9, 10, 11]
+    reasons = dict(zip(invalid["row"], invalid["reason"]))
+    assert reasons[3] == "extra fields (expected 6, got 7)"
+    assert reasons[6] == "missing fields (expected 6, got 4)"
+    assert reasons[9] == "duplicate id 'T205' (rows 7, 8, 9; all copies excluded until resolved)"
+    assert reasons[10] == ("extra fields (expected 6, got 8); "
+                           "duplicate id 'T206' (rows 10, 11; all copies excluded until resolved)")
+    ranking = analysis.category_ranking(valid)
+    assert ranking["rank"].tolist() == [1, "N/A"]  # EUR transport; USD only income
+
+
+def test_non_utf8_file_is_one_clear_error(tmp_path):
+    path = tmp_path / "latin1.csv"
+    path.write_bytes((HEADER + "T001,2026-09-01,expense,caf\xe9,1,EUR\n").encode("latin-1"))
+    with pytest.raises(ValueError) as error:
+        analysis.load_csv(path)
+    assert "could not be read as a UTF-8 CSV file" in str(error.value)
+

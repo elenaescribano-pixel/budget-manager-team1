@@ -1,0 +1,12 @@
+id,date,kind,category,amount,currency
+T201,2026-10-01,income,salary,1800.00,EUR
+T202,2026-10-02,expense,food,25.00,EUR,
+T203,2026-10-03,expense,transport,12.00,EUR
+
+T204,2026-10-05,expense,leisure
+T205,2026-10-06,expense,food,30.00,EUR
+T205,2026-10-07,expense,food,30.00,EUR
+T205,2026-10-08,expense,food,31.00,EUR
+T206,2026-10-09,expense,housing,600.00,EUR,extra,fields
+T206,2026-10-09,expense,housing,600.00,EUR
+T207,2026-10-10,income,salary,900.00,USD

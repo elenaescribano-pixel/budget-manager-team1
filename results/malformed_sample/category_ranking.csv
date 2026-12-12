@@ -1,0 +1,3 @@
+currency,rank,category,total_expenses,currency_total_expenses,share_pct
+EUR,1,transport,12.0,12.0,100.0
+USD,N/A,(no expenses),0.0,0.0,N/A

@@ -70,3 +70,31 @@ def test_root_shortcut_runs_like_a_user(tmp_path):
     )
     assert result.returncode == 0
     assert "Data quality: 22 valid rows, 0 invalid rows" in result.stdout
+
+
+
+def test_add_keeps_invalid_rows_and_warns(tmp_path, capsys):
+    # Professor feedback (Alejo): the Practice 1 commands must not drop invalid rows on save.
+    path = tmp_path / "with_bad_rows.csv"
+    original = (ROOT / "data" / "sample_transactions.csv").read_text(encoding="utf-8")
+    path.write_text(original, encoding="utf-8")
+    main(["--file", str(path), "add", "expense", "food", "12", "--date", "2026-09-30"])
+    captured = capsys.readouterr()
+    assert "Added T010" in captured.out
+    assert "Kept 8 invalid row(s) unchanged" in captured.err
+    saved = path.read_text(encoding="utf-8").splitlines()
+    for bad in ["T003,2026-09-06,expense,transport,-5.00,EUR", "T007,2026-09-10,expense,leisure,abc,EUR",
+                "T001,2026-09-04,expense,food,18.50,EUR", "T001,2026-09-13,expense,food,5.00,EUR"]:
+        assert bad in saved
+
+
+def test_add_is_blocked_when_header_is_wrong(tmp_path, capsys):
+    path = tmp_path / "bad_header.csv"
+    path.write_text("id,fecha,amount\nT001,2026-09-01,10\n", encoding="utf-8")
+    before = path.read_bytes()
+    with pytest.raises(SystemExit) as stop:
+        main(["--file", str(path), "add", "expense", "food", "12"])
+    assert stop.value.code == 1
+    assert "Cannot add" in capsys.readouterr().err
+    assert path.read_bytes() == before  # file untouched
+
